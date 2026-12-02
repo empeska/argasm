@@ -93,7 +93,49 @@ impl Parser {
     }
 
     fn parse_long(&self) -> Result<HashMap<String, String>, ArgError> {
-        unimplemented!()
+        let mut expect_value = false;
+        let mut previous_arg = String::new();
+        let mut result: HashMap<String, String> = HashMap::new();
+
+        for arg in &self.raw_args {
+            if expect_value {
+                result.insert(previous_arg.clone(), arg.to_string());
+                expect_value = false;
+                continue;
+            }
+            if !Self::is_long(arg) {
+                continue;
+            }
+            match self.find_arg_by_long(&Self::get_long(arg)) {
+                Some(a) => {
+                    if a.argument_type == ArgumentType::Flag {
+                        result.insert(a.name.clone(), "true".to_string());
+                    } else {
+                        previous_arg = a.name.clone();
+                        expect_value = true;
+                    }
+                }
+                None => continue,
+            }
+        }
+        Ok(result)
+    }
+
+    fn is_long(arg: &str) -> bool {
+        arg.starts_with("--") && arg.len() > 2
+    }
+
+    fn get_long(arg: &str) -> String {
+        arg[2..].to_string()
+    }
+
+    fn find_arg_by_long(&self, long: &str) -> Option<&Argument> {
+        for argument in &self.args {
+            if argument.long == Some(long.to_string()) {
+                return Some(argument);
+            }
+        }
+        None
     }
     fn parse_positional(&self) -> Result<HashMap<String, String>, ArgError> {
         unimplemented!()
@@ -146,5 +188,23 @@ mod tests {
         assert_eq!(output.get("port").unwrap(), "8080");
         assert_eq!(output.get("input").unwrap(), "input.txt");
         assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
+    }
+    #[test]
+    fn check_parse_long() {
+        let args = vec![
+            Argument::new("port").long("port".to_string()),
+            Argument::new("input").long("input".to_string()),
+            Argument::new("output").long("output".to_string()),
+            Argument::new("foo bar").long("foo-bar".to_string()),
+        ];
+        let parser = create_parser(
+            args,
+            "--port 8080 --foo-bar \"bar foo\" --input input.txt --output \"/path/to/out put.txt\"",
+        );
+        let output = parser.parse_long().expect("Błąd parsowania: ");
+        assert_eq!(output.get("port").unwrap(), "8080");
+        assert_eq!(output.get("input").unwrap(), "input.txt");
+        assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
+        assert_eq!(output.get("foo bar").unwrap(), "bar foo");
     }
 }
