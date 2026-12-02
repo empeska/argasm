@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{Argument, ParsedArgs};
+use crate::{Argument, ParsedArgs, argument::ArgumentType};
 
 #[derive(Debug, PartialEq)]
 pub enum ArgError {
@@ -43,13 +43,108 @@ impl Parser {
 
         Ok(ParsedArgs::new(parsed_args))
     }
+
     fn parse_short(&self) -> Result<HashMap<String, String>, ArgError> {
-        unimplemented!()
+        let mut expect_value = false;
+        let mut previous_arg = String::new();
+        let mut result: HashMap<String, String> = HashMap::new();
+
+        for arg in &self.raw_args {
+            if expect_value {
+                result.insert(previous_arg.clone(), arg.to_string());
+                expect_value = false;
+                continue;
+            }
+            if !Self::is_short(arg) {
+                continue;
+            }
+            match self.find_arg_by_short(&Self::get_short(arg)) {
+                Some(a) => {
+                    if a.argument_type == ArgumentType::Flag {
+                        result.insert(a.name.clone(), "true".to_string());
+                    } else {
+                        previous_arg = a.name.clone();
+                        expect_value = true;
+                    }
+                }
+                None => continue,
+            }
+        }
+        Ok(result)
     }
+
+    fn is_short(arg: &str) -> bool {
+        arg.starts_with('-') && !arg.starts_with("--") && arg.len() > 1
+    }
+
+    fn get_short(arg: &str) -> char {
+        arg.chars()
+            .nth(1)
+            .expect("Short flag did not have second letter")
+    }
+
+    fn find_arg_by_short(&self, short: &char) -> Option<&Argument> {
+        for argument in &self.args {
+            if argument.short == Some(*short) {
+                return Some(argument);
+            }
+        }
+        None
+    }
+
     fn parse_long(&self) -> Result<HashMap<String, String>, ArgError> {
         unimplemented!()
     }
     fn parse_positional(&self) -> Result<HashMap<String, String>, ArgError> {
         unimplemented!()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn format_as_args(input: &str) -> Vec<String> {
+        let mut res = Vec::new();
+        let mut cur = String::new();
+        let mut quote = None;
+
+        for c in input.chars() {
+            if quote == Some(c) {
+                quote = None;
+            } else if quote.is_none() && (c == '"' || c == '\'') {
+                quote = Some(c);
+            } else if quote.is_none() && c.is_whitespace() {
+                if !cur.is_empty() {
+                    res.push(std::mem::take(&mut cur));
+                }
+            } else {
+                cur.push(c);
+            }
+        }
+        if !cur.is_empty() {
+            res.push(cur);
+        }
+        res
+    }
+    fn create_parser(args: Vec<Argument>, raw_args_string: &str) -> Parser {
+        let raw_args = format_as_args(raw_args_string);
+        Parser { args, raw_args }
+    }
+    #[test]
+    fn check_parse_short() {
+        let args = vec![
+            Argument::new("port").short('p'),
+            Argument::new("input").short('i'),
+            Argument::new("output").short('o'),
+        ];
+        let parser = create_parser(
+            args,
+            "-p 8080 -i input.txt -o \"/path/to/out put.txt\"",
+        );
+        let output = parser.parse_short().expect("Błąd parsowania: ");
+        assert_eq!(output.get("port").unwrap(), "8080");
+        assert_eq!(output.get("input").unwrap(), "input.txt");
+        assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
     }
 }
