@@ -138,7 +138,44 @@ impl Parser {
         None
     }
     fn parse_positional(&self) -> Result<HashMap<String, String>, ArgError> {
-        unimplemented!()
+        let mut result: HashMap<String, String> = HashMap::new();
+        let mut expect_value = false;
+        let mut positional_arguments = self.get_positional_args().into_iter();
+
+        for arg in &self.raw_args {
+            if expect_value {
+                expect_value = false;
+                continue;
+            }
+            if Self::is_long(arg) || Self::is_short(arg) {
+                expect_value = true;
+                continue;
+            }
+            let arg_name = match positional_arguments.next() {
+                Some(a) => &a.name,
+                None => {
+                    return Err(ArgError::ParseError {
+                        argument: arg.clone(),
+                        details: "Non-expected argument".to_string(),
+                    });
+                }
+            };
+            result.insert(arg_name.clone(), arg.clone());
+        }
+        Ok(result)
+    }
+
+    fn get_positional_args(&self) -> Vec<&Argument> {
+        let mut result = Vec::new();
+        for arg in &self.args {
+            if Self::is_positional(arg) {
+                result.push(arg);
+            }
+        }
+        result
+    }
+    fn is_positional(arg: &Argument) -> bool {
+        arg.argument_type == ArgumentType::Positional
     }
 }
 
@@ -206,5 +243,35 @@ mod tests {
         assert_eq!(output.get("input").unwrap(), "input.txt");
         assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
         assert_eq!(output.get("foo bar").unwrap(), "bar foo");
+    }
+    #[test]
+    fn check_parse_positional() {
+        let args = vec![
+            Argument::new("foo").argument_type(ArgumentType::Positional),
+            Argument::new("bar").argument_type(ArgumentType::Positional),
+            Argument::new("output").argument_type(ArgumentType::Positional),
+        ];
+        let parser = create_parser(args, "foo bar \"/path/to/out put.txt\"");
+
+        let output = parser.parse_positional().expect("Błąd parsowania: ");
+        dbg!(&output);
+        assert_eq!(output.get("foo").unwrap(), "foo");
+        assert_eq!(output.get("bar").unwrap(), "bar");
+        assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
+    }
+    #[test]
+    fn check_parse() {
+        let args = vec![
+            Argument::new("foo").argument_type(ArgumentType::Positional),
+            Argument::new("bar").long("bar".to_string()),
+            Argument::new("output").short('o'),
+        ];
+        let parser =
+            create_parser(args, "--bar bar -o \"/path/to/out put.txt\" foo");
+
+        let output = parser.parse().expect("Błąd parsowania: ");
+        assert_eq!(output.get("foo").unwrap(), "foo");
+        assert_eq!(output.get("bar").unwrap(), "bar");
+        assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
     }
 }
