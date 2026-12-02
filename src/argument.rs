@@ -1,5 +1,3 @@
-use std::char;
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum ArgumentType {
     Flag,
