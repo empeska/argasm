@@ -1,6 +1,6 @@
 use crate::Argument;
 
-struct Parser {
+pub struct Parser {
     args: Argument,
     raw_args: Vec<String>,
 }
