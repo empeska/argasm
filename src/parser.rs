@@ -19,12 +19,17 @@ impl Parser {
     }
 
     pub fn parse(&self) -> Result<ParsedArgs, ArgError> {
-        let mut parsed_args: HashMap<String, String> = HashMap::new();
-        parsed_args.extend(self.parse_short()?);
-        parsed_args.extend(self.parse_long()?);
-        parsed_args.extend(self.parse_positional()?);
-
-        Ok(ParsedArgs::new(parsed_args))
+        let mut parsed: HashMap<String, String> = HashMap::new();
+        parsed.extend(self.parse_short()?);
+        parsed.extend(self.parse_long()?);
+        parsed.extend(self.parse_positional()?);
+        
+        for arg in &self.args {
+            if arg.required && !parsed.contains_key(&arg.name) {
+                return Err(ArgError::MissingRequired(arg.name.clone()));
+            }
+        }
+        Ok(ParsedArgs::new(parsed))
     }
 
     fn validate_args(args: &[Argument]) -> Result<(), ConfigError> {
@@ -282,6 +287,25 @@ mod tests {
         assert_eq!(output.get("foo").unwrap(), "foo");
         assert_eq!(output.get("bar").unwrap(), "bar");
         assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
+    }
+    #[test]
+    fn check_missing_required() {
+        let args = vec![
+            Argument::new("input")
+                .long("input")
+                .required(),
+            Argument::new("output")
+                .short('o'),
+        ];
+
+        let parser = create_parser(args, "");
+
+        let result = parser.parse();
+
+        assert!(matches!(
+                result,
+                Err(ArgError::MissingRequired(name)) if name == "input"
+        ));
     }
 
     #[test]

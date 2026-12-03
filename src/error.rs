@@ -6,7 +6,7 @@ use std::fmt::{
 
 #[derive(Debug, PartialEq)]
 pub enum ArgError {
-    MissingArgument(String),
+    MissingRequired(String),
     ParseError { 
         argument: String, 
         details: String
@@ -16,7 +16,7 @@ pub enum ArgError {
 impl Display for ArgError {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
-            Self::MissingArgument(name) => 
+            Self::MissingRequired(name) => 
                 write!(f, "Required argument not found: '{name}'"),
             
             Self::ParseError { argument, details } => 
