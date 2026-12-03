@@ -31,7 +31,7 @@ impl std::error::Error for ArgError {}
 #[derive(Debug, PartialEq)]
 pub enum ConfigError {
     DuplicateName(String),
-    DuplicateShort(String),
+    DuplicateShort(char),
     DuplicateLong(String),
 }
 

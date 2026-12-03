@@ -1,10 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::{
-    Argument, 
-    ParsedArgs, 
-    argument::ArgumentType, 
-    error::ArgError
+    Argument, ConfigError, ParsedArgs, argument::ArgumentType, error::ArgError
 };
 
 pub struct Parser {
@@ -13,12 +10,14 @@ pub struct Parser {
 }
 
 impl Parser {
-    pub fn new(args: Vec<Argument>) -> Self {
-        Self {
+    pub fn new(args: Vec<Argument>) -> Result<Self, ConfigError> {
+        Self::validate_args(&args)?;
+        Ok(Self {
             args,
             raw_args: std::env::args().skip(1).collect(),
-        }
+        })
     }
+
     pub fn parse(&self) -> Result<ParsedArgs, ArgError> {
         let mut parsed_args: HashMap<String, String> = HashMap::new();
         parsed_args.extend(self.parse_short()?);
@@ -26,6 +25,32 @@ impl Parser {
         parsed_args.extend(self.parse_positional()?);
 
         Ok(ParsedArgs::new(parsed_args))
+    }
+
+    fn validate_args(args: &[Argument]) -> Result<(), ConfigError> {
+        let mut names: HashSet<&str> = HashSet::new();
+        let mut shorts: HashSet<char> = HashSet::new();
+        let mut longs: HashSet<&str> = HashSet::new();
+
+        for arg in args {
+            if !names.insert(arg.name.as_str()) {
+                return Err(ConfigError::DuplicateName(arg.name.clone()));
+            }
+
+            if let Some(c) = arg.short {
+                if !shorts.insert(c) {
+                    return Err(ConfigError::DuplicateShort(c));
+                }
+            }
+
+            if let Some(l) = &arg.long {
+                if !longs.insert(l) {
+                    return Err(ConfigError::DuplicateLong(l.clone()));
+                }
+            }
+        }
+
+        Ok(())
     }
 
     fn parse_short(&self) -> Result<HashMap<String, String>, ArgError> {
@@ -257,5 +282,54 @@ mod tests {
         assert_eq!(output.get("foo").unwrap(), "foo");
         assert_eq!(output.get("bar").unwrap(), "bar");
         assert_eq!(output.get("output").unwrap(), "/path/to/out put.txt");
+    }
+
+    #[test]
+    fn check_duplicate_names() {
+        let args = vec![
+            Argument::new("input"),
+            Argument::new("input"),
+        ];
+
+        assert_eq!(
+            Parser::validate_args(&args),
+            Err(ConfigError::DuplicateName("input".into()))
+        );
+    }
+
+    #[test]
+    fn check_duplicate_short() {
+        let args = vec![
+            Argument::new("input").short('i'),
+            Argument::new("output").short('i'),
+        ];
+
+        assert_eq!(
+            Parser::validate_args(&args),
+            Err(ConfigError::DuplicateShort('i'))
+        );
+    }
+
+    #[test]
+    fn check_duplicate_long() {
+        let args = vec![
+            Argument::new("input").long("file"),
+            Argument::new("output").long("file"),
+        ];
+
+        assert_eq!(
+            Parser::validate_args(&args),
+            Err(ConfigError::DuplicateLong("file".into()))
+        );
+    }
+    #[test]
+    fn check_valid_arguments() {
+        let args = vec![
+            Argument::new("input").short('i').long("input"),
+            Argument::new("output").short('o').long("output"),
+            Argument::new("verbose").short('v'),
+        ];
+
+        assert_eq!(Parser::validate_args(&args), Ok(()));
     }
 }
