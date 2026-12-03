@@ -18,9 +18,9 @@ pub struct Argument {
 }
 
 impl Argument {
-    pub fn new(name: &str) -> Self {
+    pub fn new(name: impl Into<String>) -> Self {
         Self {
-            name: name.to_string(),
+            name: name.into(),
             short: None,
             long: None,
             description: None,
@@ -34,12 +34,12 @@ impl Argument {
         self.short = Some(short_name);
         self
     }
-    pub fn long(mut self, long_name: String) -> Self {
-        self.long = Some(long_name);
+    pub fn long(mut self, long_name: impl Into<String>) -> Self {
+        self.long = Some(long_name.into());
         self
     }
-    pub fn description(mut self, long_name: String) -> Self {
-        self.description = Some(long_name);
+    pub fn description(mut self, long_name: impl Into<String>) -> Self {
+        self.description = Some(long_name.into());
         self
     }
     pub fn required(mut self) -> Self {
@@ -50,8 +50,8 @@ impl Argument {
         self.argument_type = argument_type;
         self
     }
-    pub fn default_value(mut self, default_value: String) -> Self {
-        self.default_value = Some(default_value);
+    pub fn default_value(mut self, default_value: impl Into<String>) -> Self {
+        self.default_value = Some(default_value.into());
         self
     }
 }
