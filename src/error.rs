@@ -1,6 +1,7 @@
 use std::fmt::{ 
     Display,
     Result,
+    Formatter,
 };
 
 #[derive(Debug, PartialEq)]
@@ -13,13 +14,13 @@ pub enum ArgError {
 }
 
 impl Display for ArgError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
-            ArgError::MissingArgument(name) => 
-                write!(f, "Required argument not found: '{}'", name),
+            Self::MissingArgument(name) => 
+                write!(f, "Required argument not found: '{name}'"),
             
-            ArgError::ParseError { argument, details } => 
-                write!(f, "Parsing argument error '{}': {}", argument, details),
+            Self::ParseError { argument, details } => 
+                write!(f, "Parsing argument error '{argument}': {details}"),
             
         }
     }
@@ -27,3 +28,27 @@ impl Display for ArgError {
 
 impl std::error::Error for ArgError {}
 
+#[derive(Debug, PartialEq)]
+pub enum ConfigError {
+    DuplicateName(String),
+    DuplicateShort(String),
+    DuplicateLong(String),
+}
+
+impl Display for ConfigError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> Result {
+        match self {
+            Self::DuplicateName(name) =>
+                write!(f, "Duplicate argument name: '{name}'"),
+
+            Self::DuplicateShort(short) =>
+                write!(f, "Duplicate short option: '-{short}'"),
+
+            Self::DuplicateLong(long) =>
+                write!(f, "Duplicate long option: '--{long}'"),
+            
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
